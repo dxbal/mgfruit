@@ -1,0 +1,9 @@
+TESTE NO NAVEGADOR: abra mgfruit_web.html (Chrome, com internet).
+TESTE NO PC: pip install pygame-ce && python main.py
+
+GERAR O AAB (sem instalar nada no PC):
+1. Crie um repositorio no GitHub e envie todos os arquivos (incluindo a pasta .github).
+2. Crie a chave: keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+3. Em Settings > Secrets > Actions crie KEYSTORE_BASE64 (base64 do upload.jks) e KEYSTORE_PASSWORD.
+4. Aba Actions > Gerar AAB > Run workflow. Baixe o .aab no fim.
+Antes de publicar, troque package.domain no buildozer.spec. Guarde o upload.jks.
