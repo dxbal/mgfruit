@@ -1,0 +1,45 @@
+name: Gerar AAB
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - name: Verificar arquivos do jogo
+        run: |
+          ls -la
+          for f in main.py buildozer.spec icone.png sfx/espada.mp3 musicas/praia.mp3; do
+            if [ ! -f "$f" ]; then
+              echo "::error::FALTA O ARQUIVO $f NA RAIZ DO REPOSITORIO (veja a lista acima)"
+              exit 1
+            fi
+          done
+      - name: Verificar chave de assinatura
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Secret KEYSTORE_BASE64 vazio ou com nome errado"; exit 1; fi
+          if [ -z "$PASS" ]; then echo "::error::Secret KEYSTORE_PASSWORD vazio ou com nome errado"; exit 1; fi
+          if ! echo "$KS" | base64 -d > /tmp/upload.jks 2>/dev/null; then echo "::error::KEYSTORE_BASE64 foi colado errado (texto cortado ou com espaco)"; exit 1; fi
+          if ! keytool -list -keystore /tmp/upload.jks -storepass "$PASS" -alias upload > /dev/null 2>&1; then echo "::error::Senha errada ou chave invalida (confira KEYSTORE_PASSWORD e KEYSTORE_BASE64)"; exit 1; fi
+          echo "Chave OK"
+      - name: Instalar ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev cmake
+          pip install buildozer "cython==3.0.11" setuptools
+      - name: Build
+        env:
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          export P4A_RELEASE_KEYSTORE=/tmp/upload.jks P4A_RELEASE_KEYALIAS=upload
+          export P4A_RELEASE_KEYSTORE_PASSWD="$PASS" P4A_RELEASE_KEYALIAS_PASSWD="$PASS"
+          buildozer -v android release 2>&1 | tail -n 200
+          test -n "$(ls bin/*.aab 2>/dev/null)" || { echo "::error::O build terminou sem gerar o .aab (veja o final do log)"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: {name: mgfruit-aab, path: bin/*.aab}
