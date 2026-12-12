@@ -1,0 +1,28 @@
+name: Gerar AAB
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev cmake
+          pip install buildozer "cython==3.0.11" setuptools
+      - name: Build
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > /tmp/upload.jks
+            export P4A_RELEASE_KEYSTORE=/tmp/upload.jks P4A_RELEASE_KEYALIAS=upload
+            export P4A_RELEASE_KEYSTORE_PASSWD="$PASS" P4A_RELEASE_KEYALIAS_PASSWD="$PASS"
+          fi
+          buildozer -v android release
+      - uses: actions/upload-artifact@v4
+        with: {name: mgfruit-aab, path: bin/*.aab}
